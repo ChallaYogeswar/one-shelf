@@ -1137,7 +1137,20 @@ if (require.main === module) {
   });
 }
 
-module.exports = {
+async function vercelHandler(req, res) {
+  try {
+    await handleRequest(req, res);
+  } catch (error) {
+    console.error('Request failed:', error.message);
+    if (!res.headersSent) {
+      send(res, 500, { error: 'The request could not be completed.' });
+    } else {
+      res.destroy();
+    }
+  }
+}
+
+module.exports = Object.assign(vercelHandler, {
   handleRequest,
   checkSingleProduct,
   runBatchTrack,
@@ -1150,4 +1163,4 @@ module.exports = {
   canonicalProductUrl,
   appendSnapshot,
   extractProductData
-};
+});

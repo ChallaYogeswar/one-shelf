@@ -6,6 +6,7 @@ const path = require('node:path');
 const { after, before, test } = require('node:test');
 
 const root = __dirname;
+const vercelHandler = require('./server');
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'one-shelf-test-'));
 const legacyProduct = {
   id: 'legacy-shirt',
@@ -25,6 +26,12 @@ fs.writeFileSync(path.join(dataDir, 'shelf-db.json'), JSON.stringify({ products:
 let server;
 let baseUrl;
 let output = '';
+
+test('server exports a Vercel-compatible handler and named worker helpers', () => {
+  assert.equal(typeof vercelHandler, 'function');
+  assert.equal(typeof vercelHandler.handleRequest, 'function');
+  assert.equal(typeof vercelHandler.checkSingleProduct, 'function');
+});
 
 function waitForServer() {
   return new Promise((resolve, reject) => {

@@ -6,6 +6,12 @@
   // working directory name when running `supabase init`.
   "project_id": "one-shelf-Trakcer",
 
+  "functions": {
+    "price-checker": {
+      "verify_jwt": false
+    }
+  },
+
   "api": {
     "enabled": true,
     // Port to use for the API URL.

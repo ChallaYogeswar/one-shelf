@@ -36,8 +36,15 @@ function providerMessage(error) {
   const message = String(error.message || '');
   if (/invalid login credentials|invalid email or password/i.test(message)) return 'Email or password is incorrect.';
   if (/already registered|already exists/i.test(message)) return 'An account with that email already exists.';
+  if (/email not confirmed|email.*confirm/i.test(message)) return 'Confirm your email address using the link we sent before signing in.';
+  if (/too many requests|rate limit/i.test(message) || error.status === 429) return 'Too many authentication attempts. Wait a few minutes and try again.';
+  if (/invalid api key|no api key found|api key/i.test(message) || error.status === 401 || error.status === 403) {
+    return 'Hosted authentication is misconfigured. Check the Supabase URL and publishable key in Vercel.';
+  }
   if (/password/i.test(message)) return message;
-  return 'The hosted authentication service could not complete the request.';
+  if (error.status >= 500) return `Supabase authentication is temporarily unavailable (HTTP ${error.status}). Check the Supabase Auth logs and try again shortly.`;
+  if (error.status) return `Supabase authentication could not complete the request (HTTP ${error.status}). Check the email confirmation and Supabase Auth settings.`;
+  return 'Could not reach Supabase Auth. Check that the Supabase project is active and the Vercel Supabase URL and publishable key are correct.';
 }
 
 async function authRequest(path, body) {
@@ -226,6 +233,7 @@ async function handleHostedRequest(req, res, pathname, helpers) {
       });
     } catch (error) {
       const status = pathname.endsWith('/register') && error.status === 422 ? 409 : errorStatus(error);
+      console.error('Hosted authentication request failed:', error.status || 'network error', error.message);
       return send(res, status, { error: providerMessage(error) });
     }
   }

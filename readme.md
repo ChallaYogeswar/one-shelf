@@ -15,7 +15,7 @@ Without Supabase environment variables, the app uses the local JSON account and 
 
 - **Vercel:** serves `index.html` and the API function in `api/[...path].js`.
 - **Supabase:** email/password authentication, Postgres product storage with row-level security, and a private product-image bucket.
-- **Render background worker:** checks due prices every six hours using Supabase's service-role key. The key is used only by the worker and must never be added to Vercel or browser code.
+- **Supabase Edge Function + Cron:** checks due prices in bounded batches every five minutes. Product rows are revisited no more than once every six hours. No Render service is required.
 
 ### Supabase setup
 
@@ -36,7 +36,27 @@ Without Supabase environment variables, the app uses the local JSON account and 
 
    The initial migration creates the tables, RLS policies, signup trigger, and private image bucket on a new project. Never commit your Supabase access token or database password.
 4. In Supabase Auth URL Configuration, set the production site URL and add your local/preview URLs to the redirect allow-list. Configure a production SMTP provider for confirmation and password-reset email delivery.
-5. Save the project URL, anon/publishable key, and service-role/secret key. Never expose the service-role key.
+5. Deploy the Supabase-only price checker and create its private schedule credential:
+
+   ```powershell
+   $bytes = New-Object byte[] 32
+   $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+   $rng.GetBytes($bytes)
+   $workerSecret = [BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant()
+   $rng.Dispose()
+   npx supabase secrets set "WORKER_SECRET=$workerSecret" --remote
+   npx supabase functions deploy price-checker --remote --use-api
+   npx supabase db query --remote "select vault.create_secret('$workerSecret', 'oneshelf_worker_secret');"
+   npx supabase db push --remote
+   ```
+
+   The secret is generated locally, stored as a Supabase Edge Function secret and in Supabase Vault for Cron, and must never be committed or added to Vercel. The schedule calls the function with this secret; the function verifies it before using the server-side service-role key.
+   If you have optional Amazon adapter API keys, store them only as Supabase function secrets:
+
+   ```powershell
+   npx supabase secrets set "KEEPA_API_KEY=YOUR_KEEPA_KEY" "RAINFOREST_API_KEY=YOUR_RAINFOREST_KEY" --remote
+   ```
+6. Save the project URL and anon/publishable key for Vercel. Never expose the service-role key.
 
 The migrations in [`supabase/migrations/`](./supabase/migrations/) are the deployable schema history; [`supabase/schema.sql`](./supabase/schema.sql) is a convenient reference copy. Product and image rows are scoped by `auth.uid()`.
 
@@ -52,15 +72,22 @@ npm start
 
 Hosted mode uses Supabase email/password auth through HttpOnly cookies, including email confirmation and password recovery. If Supabase requires email confirmation, the app asks the user to confirm before signing in. The local JSON account system remains available when the Supabase variables are unset.
 
+#### Sign-in troubleshooting
+
+- **Email or password is incorrect:** hosted Supabase accounts are separate from local `data/` accounts. Use the email/password registered on the hosted site, or choose **Forgot password?** to reset it.
+- **Confirm your email:** open the confirmation link sent by Supabase, then sign in again. Configure SMTP in Supabase for reliable confirmation and recovery delivery.
+- **Too many attempts:** wait a few minutes before trying again.
+- **Hosted authentication is misconfigured:** verify the Vercel Production `SUPABASE_URL` and `SUPABASE_ANON_KEY` (the publishable/anon key, never the secret/service-role key), then redeploy.
+- **Supabase authentication is temporarily unavailable:** check Supabase project status and the Supabase Auth logs. The login endpoint returns the upstream status in its error instead of hiding it behind a generic message.
+
 ### Deployment configuration
 
 After the local hosted-mode test:
 
 1. Deploy the project root to Vercel. Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` as Vercel server environment variables for Preview and Production. Do not set `SUPABASE_SERVICE_ROLE_KEY` on Vercel.
-2. Create the Render background worker from [`render.yaml`](./render.yaml). Set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in the worker's secret environment. Add `KEEPA_API_KEY` or `RAINFOREST_API_KEY` only if you use those adapters.
-3. Verify `https://YOUR_DOMAIN/api/health`, registration, email confirmation, sign-in, product CRUD, image upload, and background price checks before sharing the site.
+2. Verify `https://YOUR_DOMAIN/api/health`, registration, email confirmation, sign-in, product CRUD, image upload, and the `one-shelf-price-checker` Supabase Cron job before sharing the site.
 
-Vercel API functions have a 30-second configured maximum; availability depends on the selected Vercel plan. The scheduled six-hour worker is separate so it can process a large shelf without relying on a serverless function timeout.
+The Cron job invokes the Edge Function every five minutes. Each run processes at most 20 due products with bounded concurrency, so larger shelves are handled in successive batches without a long-running external worker.
 
 ### Migrating the existing local shelf
 

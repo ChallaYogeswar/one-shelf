@@ -11,6 +11,7 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'one-shelf-hosted-test-'))
 const accounts = new Map();
 const tokens = new Map();
 const products = new Map();
+let authFailure = null;
 let supabase;
 let server;
 let baseUrl;
@@ -36,6 +37,11 @@ supabase = http.createServer(async (req, res) => {
   if (req.headers.apikey !== 'test-anon-key') return sendJson(res, 401, { message: 'Invalid key.' });
 
   if (url.pathname === '/auth/v1/signup' || url.pathname === '/auth/v1/token') {
+    if (url.pathname.endsWith('/token') && authFailure) {
+      const failure = authFailure;
+      authFailure = null;
+      return sendJson(res, failure.status, { message: failure.message });
+    }
     const body = await bodyJson(req);
     const email = String(body.email || '').trim().toLowerCase();
     let account = accounts.get(email);
@@ -175,6 +181,30 @@ test('hosted auth uses HttpOnly cookies and product rows stay user-scoped', asyn
   const firstCookie = firstCookies.map(value => value.split(';')[0]).join('; ');
   assert.ok(firstCookies.some(value => /HttpOnly/i.test(value)));
   assert.ok(firstCookies.some(value => /SameSite=Lax/i.test(value)));
+
+  authFailure = { status: 400, message: 'Email not confirmed' };
+  const unconfirmedLogin = await request('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'alice@example.com', password: 'a long test password' }
+  });
+  assert.equal(unconfirmedLogin.response.status, 400);
+  assert.match(unconfirmedLogin.data.error, /confirm your email/i);
+
+  authFailure = { status: 429, message: 'Too many requests' };
+  const throttledLogin = await request('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'alice@example.com', password: 'a long test password' }
+  });
+  assert.equal(throttledLogin.response.status, 429);
+  assert.match(throttledLogin.data.error, /wait a few minutes/i);
+
+  authFailure = { status: 500, message: 'Database error querying schema' };
+  const authUnavailable = await request('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'alice@example.com', password: 'a long test password' }
+  });
+  assert.equal(authUnavailable.response.status, 500);
+  assert.match(authUnavailable.data.error, /Supabase Auth logs/);
 
   const me = await request('/api/auth/me', { cookie: firstCookie });
   assert.equal(me.data.user.email, 'alice@example.com');

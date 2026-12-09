@@ -64,6 +64,7 @@ function productFromRow(row) {
     tags: row.tags || [],
     added: Number(row.added),
     saved: Boolean(row.saved),
+    priority: Boolean(row.priority),
     priceHistory: row.price_history || [],
     lastCheckedAt: row.last_checked_at || null
   };
@@ -86,6 +87,7 @@ function productToRow(product, userId) {
     tags: Array.isArray(product.tags) ? product.tags : [],
     added: Number(product.added) || Date.now(),
     saved: Boolean(product.saved),
+    priority: Boolean(product.priority),
     price_history: Array.isArray(product.priceHistory) ? product.priceHistory : [],
     last_checked_at: product.lastCheckedAt || null
   };

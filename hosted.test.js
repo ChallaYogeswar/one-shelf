@@ -198,11 +198,13 @@ test('hosted auth uses HttpOnly cookies and product rows stay user-scoped', asyn
       category: 'fashion',
       department: 'topwear',
       clothingType: 'shirt',
-      price: 1200
+      price: 1200,
+      priority: true
     }
   });
   assert.equal(add.response.status, 200);
   assert.equal(add.data.product.department, 'topwear');
+  assert.equal(add.data.product.priority, true);
 
   const invalidImage = await request('/api/products', {
     method: 'POST',
@@ -219,6 +221,7 @@ test('hosted auth uses HttpOnly cookies and product rows stay user-scoped', asyn
   const shelf = await request('/api/products', { cookie: firstCookie });
   assert.equal(shelf.data.products.length, 1);
   assert.equal(shelf.data.products[0].stats.currentPrice, 1200);
+  assert.equal(shelf.data.products[0].priority, true);
   assert.equal(products.get(me.data.user.id)[0].user_id, me.data.user.id);
 
   const imported = await request('/api/products/import', {

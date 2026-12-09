@@ -84,7 +84,7 @@ function toClientProduct(product) {
 }
 
 function errorStatus(error) {
-  if (error.status === 400 || error.status === 401 || error.status === 403 || error.status === 404 || error.status === 409 || error.status === 413) {
+  if ([400, 401, 403, 404, 409, 413, 422, 429].includes(error.status)) {
     return error.status;
   }
   return 500;
@@ -453,6 +453,7 @@ async function handleHostedRequest(req, res, pathname, helpers) {
           tags: Array.isArray(body.tags) ? body.tags : (existing?.tags || []),
           added: existing?.added || body.added || Date.now(),
           saved: typeof body.saved === 'boolean' ? body.saved : (existing?.saved || false),
+          priority: typeof body.priority === 'boolean' ? body.priority : (existing?.priority || false),
           priceHistory: existing?.priceHistory || (Array.isArray(body.priceHistory) ? body.priceHistory : [])
         });
         if (product.price != null) appendSnapshot(product, product.price, 'manual');
@@ -508,7 +509,7 @@ async function handleHostedRequest(req, res, pathname, helpers) {
         result.product = toClientProduct(result.product);
         return send(res, 200, result);
       } catch (error) {
-        return send(res, 422, { error: error.message || 'Could not refresh price.' });
+        return send(res, errorStatus(error), { error: error.message || 'Could not refresh price.' });
       }
     }
 

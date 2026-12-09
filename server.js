@@ -202,7 +202,7 @@ function normalizeProduct(product) {
   const clothingType = CLOTHING_TYPES[department]?.includes(product.clothingType)
     ? product.clothingType
     : inferred.clothingType;
-  return { ...product, department, clothingType };
+  return { ...product, department, clothingType, priority: Boolean(product.priority) };
 }
 
 function normalizeEmail(value) {
@@ -473,8 +473,25 @@ function extractAsin(url) {
   return m ? m[1].toUpperCase() : null;
 }
 
+function storeRateLimitError(response) {
+  const retryAfter = response.headers.get('retry-after');
+  let seconds = Number(retryAfter);
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    const retryAt = retryAfter ? Date.parse(retryAfter) : NaN;
+    seconds = Number.isFinite(retryAt) ? Math.max(1, Math.ceil((retryAt - Date.now()) / 1000)) : 300;
+  }
+  const wait = seconds < 60
+    ? `about ${seconds} seconds`
+    : `about ${Math.ceil(seconds / 60)} minutes`;
+  return Object.assign(
+    Error(`The store is temporarily limiting price checks. Please wait ${wait} before trying again; the saved price history was not changed.`),
+    { status: 429, retryAfterSeconds: seconds }
+  );
+}
+
 // Optional Shopify JSON fast-path (works for D2C brands like XYXX, Boat, Snitch, etc.)
 async function tryShopifyJson(rawUrl) {
+  let timer;
   try {
     const u = await validateUrl(rawUrl);
     if (!u.pathname.includes('/products/')) return null;
@@ -482,9 +499,9 @@ async function tryShopifyJson(rawUrl) {
     if (!handle) return null;
     const jsonUrl = `${u.origin}/products/${handle}.json`;
     const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), 7000);
+    timer = setTimeout(() => ctl.abort(), 7000);
     const r = await fetch(jsonUrl, { signal: ctl.signal, headers: { 'Accept': 'application/json', 'User-Agent': 'ONE-SHELF-Tracker/1.0' } });
-    clearTimeout(t);
+    if (r.status === 429) throw storeRateLimitError(r);
     if (!r.ok) return null;
     const data = await r.json();
     const prod = data?.product;
@@ -505,8 +522,11 @@ async function tryShopifyJson(rawUrl) {
       method: 'shopify-json',
       fetchedAt: new Date().toISOString()
     });
-  } catch {
+  } catch (error) {
+    if (error.status === 429) throw error;
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -620,6 +640,7 @@ async function fetchPublicHtml(raw) {
       u = await validateUrl(new URL(loc, u).toString());
       continue;
     }
+    if (r.status === 429) throw storeRateLimitError(r);
     if (!r.ok) throw Error(`Store returned HTTP ${r.status}; it may require a session or block automated access.`);
     if (!/text\/html|application\/xhtml\+xml/i.test(r.headers.get('content-type') || '')) {
       throw Error('URL did not return an HTML product page.');
@@ -976,6 +997,7 @@ async function handleRequest(req, res) {
           tags: [],
           added: Date.now(),
           saved: false,
+          priority: false,
           priceHistory: []
         });
         added.push(product);
@@ -1035,6 +1057,7 @@ async function handleRequest(req, res) {
         tags: Array.isArray(body.tags) ? body.tags : (existing?.tags || []),
         added: existing?.added || body.added || Date.now(),
         saved: typeof body.saved === 'boolean' ? body.saved : (existing?.saved || false),
+        priority: typeof body.priority === 'boolean' ? body.priority : (existing?.priority || false),
         priceHistory: Array.isArray(existing?.priceHistory) ? existing.priceHistory : (Array.isArray(body.priceHistory) ? body.priceHistory : [])
       });
       if (product.price != null) appendSnapshot(product, product.price, 'manual');
@@ -1067,7 +1090,7 @@ async function handleRequest(req, res) {
       writeUserDb(user.id, db);
       return send(res, 200, result);
     } catch (e) {
-      return send(res, 422, { error: e.message || 'Could not refresh price.' });
+      return send(res, e.status || 422, { error: e.message || 'Could not refresh price.' });
     }
   }
 

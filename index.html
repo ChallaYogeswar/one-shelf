@@ -64,6 +64,15 @@ button:disabled{opacity:.55;cursor:wait}.secondary:hover,.navbtn:hover{border-co
 .view{flex:1;min-width:110px;text-align:center;padding:9px 8px;background:var(--acid);color:#10150a;border-radius:8px;font-size:10px;font-weight:800}
 .edit,.info{border:1px solid #344052;background:transparent;color:#bdc8d7;border-radius:8px;padding:8px 10px;font-size:10px;cursor:pointer}
 .edit:hover,.info:hover{border-color:#66758b;color:var(--ink)}
+.priority-toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.priority-toggle.active{border-color:#ff8b8b88;background:#ff8b8b12;color:#ff8b8b}
+.priority-chip{border-color:#ff8b8b66;color:#ff8b8b;background:#ff8b8b12}
+.info{display:grid;place-items:center;padding:7px;color:#ff7777;border-color:#ff777766}
+.info:hover{color:#ff5050;border-color:#ff5050;background:#ff505015}
+.danger{background:#e5484d;border-color:#e5484d;color:white}
+.danger:hover{background:#f15a5f;border-color:#f15a5f}
+.priority-field{display:flex;align-items:center;gap:9px;color:#ffaaa9;font-size:11px}
+.priority-field input{width:16px;height:16px;accent-color:#e5484d}
 .empty{border:1px dashed #334052;border-radius:16px;text-align:center;padding:58px 20px;color:var(--muted);display:none}
 .empty strong{display:block;color:var(--ink);font-size:18px;margin-bottom:8px}.empty p{font-size:12px;line-height:1.7}
 .pipeline{margin:56px 0 26px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(120deg,#111821,#0d1118);padding:26px;display:grid;grid-template-columns:1fr 1.2fr;gap:30px}
@@ -91,6 +100,9 @@ button:disabled{opacity:.55;cursor:wait}.secondary:hover,.navbtn:hover{border-co
 .hist-list{max-height:200px;overflow:auto;border:1px solid #242d3b;border-radius:10px;margin-top:12px}
 .hist-row{display:flex;justify-content:space-between;padding:9px 12px;border-bottom:1px solid #1b222e;font:11px 'DM Mono'}.hist-row:last-child{border-bottom:0}
 .toast{position:fixed;z-index:40;bottom:24px;left:50%;transform:translate(-50%,18px);opacity:0;pointer-events:none;background:var(--acid);color:#10150a;border-radius:10px;padding:12px 17px;font-size:12px;font-weight:800;transition:.25s;max-width:90%;text-align:center}.toast.show{opacity:1;transform:translate(-50%,0)}
+.confirm-copy{color:#bdc8d7;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+.confirm-copy strong{display:block;color:var(--ink);margin-top:8px}
+.hist-empty{padding:14px;color:var(--muted);font-size:11px;line-height:1.6}
 @media(max-width:1120px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{grid-template-columns:1fr .8fr}.pipeline{grid-template-columns:1fr}}
 @media(max-width:680px){.wrap{padding:0 17px}.nav{height:66px}.navright .status{display:none}.hero{grid-template-columns:1fr;gap:20px;padding:42px 0 24px}.overview{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.formgrid,.hist-stats{grid-template-columns:1fr 1fr}.steps{grid-template-columns:1fr}}
 @media(max-width:900px){.navright{gap:7px}.user-chip{display:none}.controls{flex-wrap:wrap}.search{width:min(210px,100%)}}
@@ -139,8 +151,7 @@ button:disabled{opacity:.55;cursor:wait}.secondary:hover,.navbtn:hover{border-co
 <header class="nav">
   <a class="logo" href="#">ONE<b>/</b>SHELF</a>
   <div class="navright">
-    <span class="status"><i class="dot" id="serverDot"></i> <span id="serverLabel">CONNECTING…</span></span>
-    <span id="savedCount">00 SAVED</span>
+    <span class="status" title="Tracker connection status"><i class="dot" id="serverDot"></i></span>
     <span class="user-chip" id="userLabel"></span>
     <button class="navbtn" id="logoutBtn">Sign out</button>
     <button class="navbtn" id="syncAllBtn" title="Check live prices for all products">↻ Sync prices</button>
@@ -152,7 +163,7 @@ button:disabled{opacity:.55;cursor:wait}.secondary:hover,.navbtn:hover{border-co
 
 <section class="hero">
   <div>
-    <div class="kicker">Personal product intelligence / v1.0 · Self-hosted price tracker</div>
+    <div class="kicker">Personal product intelligence</div>
     <h1>Your internet finds.<br><span>One command shelf.</span></h1>
     <div class="hero-actions">
       <button class="primary" id="addHero">＋ Add a product link</button>
@@ -178,6 +189,7 @@ button:disabled{opacity:.55;cursor:wait}.secondary:hover,.navbtn:hover{border-co
   <div class="toolbar">
     <div class="filters">
       <button class="filter active" data-filter="all">All items</button>
+      <button class="filter" id="miniCartFilter" data-filter="mini-cart">Mini cart</button>
       <button class="filter" data-filter="topwear">Topwear</button>
       <button class="filter" data-filter="bottomwear">Bottomwear</button>
       <button class="filter" data-filter="footwear">Footwear</button>
@@ -278,6 +290,7 @@ button:disabled{opacity:.55;cursor:wait}.secondary:hover,.navbtn:hover{border-co
           <div class="field"><label for="imageUrl">Product image URL (optional)</label><input id="imageUrl" type="url" placeholder="https://…/product.jpg"></div>
           <div class="field full"><label for="imageFile">Or upload product image</label><div class="uploadrow"><input id="imageFile" type="file" accept="image/*"><img class="preview" id="imagePreview" alt="Preview"></div></div>
           <div class="field full"><label for="notes">Product details / notes</label><textarea id="notes" placeholder="Key features, size, colour, why you saved it…"></textarea></div>
+          <div class="field full"><label class="priority-field"><input id="priority" type="checkbox"> Add to mini cart — I plan to buy this soon</label></div>
         </div>
       </div>
       <div class="modalfoot"><small>Saved to your private account. Other accounts cannot see this shelf.</small><button class="primary" type="submit">Save to collection ↗</button></div>
@@ -293,6 +306,14 @@ button:disabled{opacity:.55;cursor:wait}.secondary:hover,.navbtn:hover{border-co
       <ol class="import-list" id="importList"></ol>
     </div>
     <div class="modalfoot"><small>Titles and categories are guesses from each URL. Prices and images are left blank; verify details after import.</small><button class="primary" id="confirmImport" type="button">Import products</button></div>
+  </div>
+</div>
+
+<div class="modalback" id="removeBack" role="dialog" aria-modal="true" aria-labelledby="removeTitle">
+  <div class="modal" style="width:min(440px,100%)">
+    <div class="modalhead"><h2 id="removeTitle">Remove product?</h2><button class="close" id="closeRemove" type="button" aria-label="Close">×</button></div>
+    <div class="modalcontent"><p class="confirm-copy">Are you sure you want to remove this product from your shelf?<strong id="removeProductName"></strong>This action can’t be undone.</p></div>
+    <div class="modalfoot"><button class="secondary" id="cancelRemove" type="button">Keep product</button><button class="primary danger" id="confirmRemove" type="button">Remove product</button></div>
   </div>
 </div>
 
@@ -324,7 +345,7 @@ const CLOTHING_LABELS = {
   sandals: 'Sandals', slippers: 'Slippers', boots: 'Boots', underwear: 'Underwear', boxers: 'Boxers', trunks: 'Trunks',
   briefs: 'Briefs', other: 'Other'
 };
-let products = [], filter = 'all', uploadData = '', serverOnline = false, currentUser = null, authMode = 'login', pendingImport = [], recoveryToken = '';
+let products = [], filter = 'all', uploadData = '', serverOnline = false, currentUser = null, authMode = 'login', pendingImport = [], recoveryToken = '', pendingRemoveId = '';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = n => n == null || n === '' ? 'Price not set' : '₹' + Number(n).toLocaleString('en-IN');
@@ -585,7 +606,8 @@ async function previewProductFile(file) {
 
 function sparklineSvg(history, w = 240, h = 34) {
   const pts = (history || []).map(x => Number(x.price)).filter(n => Number.isFinite(n) && n > 0);
-  if (pts.length < 2) return `<svg class="sparkline" viewBox="0 0 ${w} ${h}"><line x1="0" y1="${h/2}" x2="${w}" y2="${h/2}" stroke="#2b3647" stroke-dasharray="3 3"/></svg>`;
+  if (!pts.length) return `<svg class="sparkline" viewBox="0 0 ${w} ${h}"><line x1="0" y1="${h/2}" x2="${w}" y2="${h/2}" stroke="#2b3647" stroke-dasharray="3 3"/></svg>`;
+  if (pts.length === 1) return `<svg class="sparkline" viewBox="0 0 ${w} ${h}"><line x1="0" y1="${h/2}" x2="${w}" y2="${h/2}" stroke="#2b3647" stroke-dasharray="3 3"/><circle cx="${w/2}" cy="${h/2}" r="3" fill="#c7ff5e"/></svg>`;
   const min = Math.min(...pts), max = Math.max(...pts), span = max - min || 1;
   const coords = pts.map((v, i) => {
     const x = (i / (pts.length - 1)) * (w - 8) + 4;
@@ -599,7 +621,6 @@ async function loadProducts() {
   try {
     const h = await fetch(API + '/api/health');
     if (!h.ok) throw Error('Price tracker is unavailable.');
-    const info = await h.json();
     const r = await fetch(API + '/api/products');
     if (r.status === 401) {
       showAuth('login', 'Your session expired. Sign in again.');
@@ -609,9 +630,6 @@ async function loadProducts() {
     const data = await r.json();
     serverOnline = true;
     $('serverDot').classList.remove('offline');
-    $('serverLabel').textContent = info.mode === 'hosted'
-      ? 'TRACKER ONLINE · CLOUD'
-      : `TRACKER ONLINE · ${info.adapters.keepaApi || info.adapters.rainforestApi ? 'API + LOCAL' : 'LOCAL ENGINE'}`;
     if (data.lastTrackRun) $('lastSyncText').textContent = 'Last background sync: ' + new Date(data.lastTrackRun).toLocaleString('en-IN');
     products = data.products || [];
     render();
@@ -620,7 +638,6 @@ async function loadProducts() {
     serverOnline = false;
     products = [];
     $('serverDot').classList.add('offline');
-    $('serverLabel').textContent = 'TRACKER OFFLINE';
     toast(error.message || 'The price tracker is unavailable.');
     return false;
   }
@@ -642,6 +659,7 @@ function card(p) {
       <h3>${esc(p.name)}</h3>
       <p class="desc">${esc(p.notes || 'No extra notes added.')}</p>
       <div class="chips">
+        ${p.priority ? '<span class="chip priority-chip">HIGH PRIORITY · MINI CART</span>' : ''}
         ${s.belowTarget ? '<span class="chip good">Below target</span>' : ''}
         ${s.isAtLowest ? '<span class="chip good">Lowest recorded</span>' : ''}
         ${(p.tags || []).slice(0, 2).map(t => `<span class="chip">${esc(t)}</span>`).join('')}
@@ -649,6 +667,7 @@ function card(p) {
       <div class="sparkwrap">
         <div class="sparktop"><span>Low ${s.lowestPrice ? money(s.lowestPrice) : '—'}</span><span>${s.snapshots || 0} pts</span><span>High ${s.highestPrice ? money(s.highestPrice) : '—'}</span></div>
         ${sparklineSvg(p.priceHistory)}
+        ${p.priceHistory?.length ? '' : '<div style="font-size:9px;color:var(--dim);margin-top:5px">Price history will appear after a successful price check.</div>'}
       </div>
       <div class="bottom">
         <div class="price">${esc(money(p.price))}<small>${esc(targetNote)}</small></div>
@@ -657,8 +676,9 @@ function card(p) {
       <div class="actions">
         <a class="view" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Open store ↗</a>
         <button class="edit" data-history="${esc(p.id)}">History</button>
+        <button class="edit priority-toggle ${p.priority ? 'active' : ''}" data-priority="${esc(p.id)}" aria-pressed="${Boolean(p.priority)}" title="${p.priority ? 'Remove from mini cart' : 'Add to mini cart'}">${p.priority ? '✓ In mini cart' : '＋ Mini cart'}</button>
         <button class="edit" data-edit="${esc(p.id)}">Edit</button>
-        <button class="info" data-remove="${esc(p.id)}" title="Remove">×</button>
+        <button class="info" data-remove="${esc(p.id)}" title="Delete product" aria-label="Delete ${esc(p.name)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
     </div>
   </article>`;
@@ -669,7 +689,8 @@ function render() {
   const clothingType = $('clothingTypeFilter').value;
   const visible = products.filter(p => {
     const matchFilter = filter === 'all' ||
-      (filter === 'saved' ? p.saved :
+      (filter === 'mini-cart' ? p.priority :
+        filter === 'saved' ? p.saved :
         filter === 'alerts' ? p.stats?.belowTarget :
           Object.hasOwn(DEPARTMENTS, filter)
             ? p.category === 'fashion' && p.department === filter
@@ -679,10 +700,13 @@ function render() {
     return matchFilter && matchClothingType && matchSearch;
   });
   const sort = $('sort').value;
-  if (sort === 'az') visible.sort((a, b) => a.name.localeCompare(b.name));
+  const priorityFirst = (a, b) => Number(Boolean(b.priority)) - Number(Boolean(a.priority));
+  if (sort === 'az') visible.sort((a, b) => priorityFirst(a, b) || a.name.localeCompare(b.name));
   if (sort === 'price' || sort === 'price-desc') {
     const direction = sort === 'price' ? 1 : -1;
     visible.sort((a, b) => {
+      const priorityOrder = priorityFirst(a, b);
+      if (priorityOrder) return priorityOrder;
       const aPrice = a.price ?? a.stats?.currentPrice ?? null;
       const bPrice = b.price ?? b.stats?.currentPrice ?? null;
       if (aPrice == null && bPrice == null) return a.name.localeCompare(b.name);
@@ -691,8 +715,10 @@ function render() {
       return (Number(aPrice) - Number(bPrice)) * direction;
     });
   }
-  if (sort === 'added') visible.sort((a, b) => (b.added || 0) - (a.added || 0));
+  if (sort === 'added') visible.sort((a, b) => priorityFirst(a, b) || (b.added || 0) - (a.added || 0));
   document.querySelectorAll('.filter').forEach(button => button.classList.toggle('active', button.dataset.filter === filter));
+  const miniCartCount = products.filter(product => product.priority).length;
+  $('miniCartFilter').textContent = miniCartCount ? `Mini cart · ${miniCartCount}` : 'Mini cart';
 
   $('grid').innerHTML = visible.map(card).join('');
   $('empty').style.display = visible.length ? 'none' : 'block';
@@ -702,7 +728,6 @@ function render() {
   $('snapshotMetric').textContent = String(products.reduce((s, p) => s + (p.priceHistory?.length || 0), 0)).padStart(2, '0');
   const known = products.filter(p => p.price != null).reduce((s, p) => s + Number(p.price), 0);
   $('priceMetric').textContent = known ? '₹' + known.toLocaleString('en-IN') : '—';
-  $('savedCount').textContent = String(products.filter(p => p.saved).length).padStart(2, '0') + ' SAVED';
 }
 
 function openModal(p) {
@@ -711,6 +736,7 @@ function openModal(p) {
   $('imagePreview').style.display = 'none';
   $('modalTitle').textContent = p ? 'Edit product' : 'Add to your shelf';
   $('productForm').dataset.editId = p?.id || '';
+  $('priority').checked = Boolean(p?.priority);
   if (p) {
     $('url').value = p.url; $('name').value = p.name; $('brand').value = p.brand || '';
     $('category').value = p.category; $('department').value = p.department || 'topwear';
@@ -721,7 +747,18 @@ function openModal(p) {
   }
   updateClothingForm(p?.clothingType || '');
   $('modalBack').classList.add('open');
-  setTimeout(() => $('url').focus(), 40);
+}
+
+function openRemoveConfirmation(product) {
+  pendingRemoveId = product.id;
+  $('removeProductName').textContent = product.name;
+  $('removeBack').classList.add('open');
+  $('confirmRemove').focus();
+}
+
+function closeRemoveConfirmation() {
+  pendingRemoveId = '';
+  $('removeBack').classList.remove('open');
 }
 
 function closeImportModal() {
@@ -891,6 +928,29 @@ $('confirmImport').addEventListener('click', async () => {
 ['addTop', 'addHero', 'emptyAdd'].forEach(id => $(id).addEventListener('click', () => openModal()));
 $('closeModal').addEventListener('click', () => $('modalBack').classList.remove('open'));
 $('closeHistory').addEventListener('click', () => $('historyBack').classList.remove('open'));
+$('closeRemove').addEventListener('click', closeRemoveConfirmation);
+$('cancelRemove').addEventListener('click', closeRemoveConfirmation);
+$('removeBack').addEventListener('click', event => {
+  if (event.target === $('removeBack')) closeRemoveConfirmation();
+});
+$('confirmRemove').addEventListener('click', async () => {
+  const id = pendingRemoveId;
+  if (!id) return;
+  const button = $('confirmRemove');
+  button.disabled = true;
+  try {
+    const response = await fetch(`${API}/api/products/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    const data = await response.json();
+    if (!response.ok) throw Error(data.error || 'Could not remove product.');
+    closeRemoveConfirmation();
+    await loadProducts();
+    toast('Product removed from your shelf.');
+  } catch (error) {
+    toast(error.message || 'Could not remove product.');
+  } finally {
+    button.disabled = false;
+  }
+});
 $('category').addEventListener('change', () => updateClothingForm());
 $('department').addEventListener('change', () => updateClothingForm());
 $('priceHistoryLookup').addEventListener('click', () => {
@@ -928,7 +988,7 @@ $('fetchMetadata').addEventListener('click', async () => {
     toast('Product details fetched!');
   } catch (e) {
     status.textContent = e.message;
-    toast('Auto-fetch blocked by store; enter details manually.');
+    toast(e.message || 'Auto-fetch was blocked by the store; enter product details manually.');
   } finally { btn.disabled = false; btn.textContent = '↳ Fetch product details'; }
 });
 
@@ -945,6 +1005,7 @@ $('productForm').addEventListener('submit', async e => {
     clothingType: $('clothingType').value,
     price: $('price').value === '' ? null : Number($('price').value),
     targetPrice: $('targetPrice').value === '' ? null : Number($('targetPrice').value),
+    priority: $('priority').checked,
     image: uploadData || $('imageUrl').value.trim(),
     notes: $('notes').value.trim()
   };
@@ -996,19 +1057,32 @@ $('grid').addEventListener('click', async e => {
     } catch (error) { toast(error.message); }
     return;
   }
+  const priority = e.target.closest('[data-priority]');
+  if (priority) {
+    const product = products.find(item => item.id === priority.dataset.priority);
+    if (!product) return;
+    priority.disabled = true;
+    try {
+      const response = await fetch(API + '/api/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...product, priority: !product.priority })
+      });
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error || 'Could not update the mini cart.');
+      await loadProducts();
+      toast(product.priority ? 'Removed from your mini cart.' : 'Added to your mini cart as a high priority.');
+    } catch (error) {
+      toast(error.message || 'Could not update the mini cart.');
+    }
+    return;
+  }
   const ed = e.target.closest('[data-edit]');
   if (ed) { openModal(products.find(x => x.id === ed.dataset.edit)); return; }
   const rm = e.target.closest('[data-remove]');
   if (rm) {
     const p = products.find(x => x.id === rm.dataset.remove);
-    if (p && confirm(`Remove "${p.name}"?`)) {
-      try {
-        const response = await fetch(`${API}/api/products/${encodeURIComponent(p.id)}`, { method: 'DELETE' });
-        if (!response.ok) throw Error('Could not remove product.');
-        await loadProducts();
-        toast('Removed');
-      } catch (error) { toast(error.message); }
-    }
+    if (p) openRemoveConfirmation(p);
   }
 });
 

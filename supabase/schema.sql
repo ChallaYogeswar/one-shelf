@@ -14,6 +14,7 @@ create table if not exists public.products (
   tags text[] not null default '{}',
   added bigint not null,
   saved boolean not null default false,
+  priority boolean not null default false,
   price_history jsonb not null default '[]'::jsonb check (jsonb_typeof(price_history) = 'array'),
   last_checked_at timestamptz
 );

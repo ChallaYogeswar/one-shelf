@@ -11,6 +11,7 @@ oneshelf-export*.json
 /build/
 /.vercel/
 /.supabase/
+/supabase/.temp/
 
 # Environment files and credentials
 .env

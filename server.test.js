@@ -135,6 +135,7 @@ test('homepage, local authentication, account isolation, and clothing fields wor
       clothingType: 'track-pants',
       price: 1800,
       targetPrice: 1500,
+      priority: true,
       notes: '',
       image: ''
     }
@@ -142,6 +143,7 @@ test('homepage, local authentication, account isolation, and clothing fields wor
   assert.equal(added.response.status, 200);
   assert.equal(added.data.product.department, 'bottomwear');
   assert.equal(added.data.product.clothingType, 'track-pants');
+  assert.equal(added.data.product.priority, true);
 
   const importedBatch = await request('/api/products/import', {
     method: 'POST',
@@ -214,6 +216,7 @@ test('homepage, local authentication, account isolation, and clothing fields wor
   const firstShelf = await request('/api/products', { cookie: first.cookie });
   assert.equal(firstShelf.data.products.length, 6);
   assert.ok(firstShelf.data.products.some(product => product.clothingType === 'track-pants'));
+  assert.equal(firstShelf.data.products.find(product => product.id === added.data.product.id).priority, true);
 
   const crossOrigin = await request('/api/products', {
     method: 'POST',

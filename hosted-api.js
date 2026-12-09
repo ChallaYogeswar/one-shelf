@@ -47,6 +47,13 @@ function providerMessage(error) {
   return 'Could not reach Supabase Auth. Check that the Supabase project is active and the Vercel Supabase URL and publishable key are correct.';
 }
 
+// Where Supabase email links should land. Taken from server config, never from request headers.
+function withEmailRedirect(path) {
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const appUrl = process.env.APP_URL || (host ? `https://${host}` : '');
+  return appUrl ? `${path}?redirect_to=${encodeURIComponent(appUrl)}` : path;
+}
+
 async function authRequest(path, body) {
   return (await supabaseRequest(path, { method: 'POST', body })).data;
 }
@@ -221,7 +228,7 @@ async function handleHostedRequest(req, res, pathname, helpers) {
         return send(res, 400, { error: 'Use a password between 10 and 128 characters.' });
       }
       const result = pathname.endsWith('/register')
-        ? await authRequest('/auth/v1/signup', { email, password })
+        ? await authRequest(withEmailRedirect('/auth/v1/signup'), { email, password })
         : await authRequest('/auth/v1/token?grant_type=password', { email, password });
       const session = result.session || (result.access_token ? result : null);
       if (session?.access_token && session?.refresh_token) setSessionCookies(req, res, session);
@@ -245,7 +252,7 @@ async function handleHostedRequest(req, res, pathname, helpers) {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
         return send(res, 400, { error: 'Enter a valid email address.' });
       }
-      await authRequest('/auth/v1/recover', { email });
+      await authRequest(withEmailRedirect('/auth/v1/recover'), { email });
       return send(res, 200, { ok: true, message: 'If that email has an account, password reset instructions have been sent.' });
     } catch (error) {
       console.error('Hosted password recovery request failed:', error.message);

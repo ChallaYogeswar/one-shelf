@@ -401,7 +401,9 @@ function addSnapshot(product: ProductRow, details: ProductDetails, now: string):
   if (details.history?.length && history.length < 2) history = details.history.slice(-60);
   const price = details.price;
   if (price == null || !Number.isFinite(price) || price <= 0) {
-    return { last_checked_at: now };
+    const partial: Record<string, unknown> = { last_checked_at: now };
+    if (details.image && !product.image) partial.image = details.image;
+    return partial;
   }
   const last = history[history.length - 1];
   const lastAt = last ? new Date(last.recordedAt).getTime() : 0;

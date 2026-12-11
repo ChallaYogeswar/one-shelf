@@ -364,7 +364,7 @@ async function handleHostedRequest(req, res, pathname, helpers) {
             continue;
           }
           const name = String(item.name || '').trim();
-          const rawUrl = String(item.url || '').trim();
+          const rawUrl = String(item.url || '').trim().replace(/\\(?=[^\w\s])/g, '').replace(/(?:%22|["'`])+$/i, '');
           let parsedUrl;
           try { parsedUrl = new URL(rawUrl); } catch { parsedUrl = null; }
           if (!name || name.length > 300 || !parsedUrl || !['http:', 'https:'].includes(parsedUrl.protocol) ||

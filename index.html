@@ -563,9 +563,10 @@ async function previewProductFile(file) {
   for (const line of text.split(/\r?\n/)) {
     const unescaped = line.replace(/\\(?=[^\w\s])/g, '');
     for (const match of unescaped.matchAll(/https?:\/\/[^\s)<>\]]+/gi)) {
-      const raw = match[0].replace(/[.,;]+$/, '');
+      const raw = match[0].replace(/(?:%22|["'`.,;])+$/i, '');
       try {
         const url = new URL(raw);
+        if (/\.(?:jpe?g|png|webp|gif|avif|svg)$/i.test(url.pathname)) { skipped++; continue; }
         const host = url.hostname.toLowerCase();
         if (!['http:', 'https:'].includes(url.protocol) || rejectedHosts.some(blocked => host === blocked || host.endsWith(`.${blocked}`)) ||
             (host === 'www.google.com' && url.pathname === '/search')) {
